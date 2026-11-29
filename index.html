@@ -960,7 +960,7 @@ function groupedBar(id,labels,a,b,o){
   const slot=iw/n, pairW=Math.min(slot*0.72,46), bw=pairW/2;
   const x=i=>pl+slot*(i+0.5), y=v=>pt+ih-((v-lo)/(hi-lo))*ih;
   const base=y(0);
-  const ca=o.colorA||["#2DD4BF","#16a394"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#F5C451";
+  const ca=o.colorA||["#2DD4BF","#16a394"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#FF2D2D";
   const fmt=o.fmt||(v=>String(v));
   let g=`<defs>
     <linearGradient id="${id}_ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca[0]}"/><stop offset="1" stop-color="${ca[1]}"/></linearGradient>
