@@ -693,11 +693,10 @@ function periodCards(P){
   const hasP=!!p;
   // Clinics Dropped = ordered prior period but not the current one.
   const lost=P.lost||0;
-  // Additivity = (New Clinics Added / Clinics Dropped) - 1, shown as a percentage.
-  let additStr, additCol, additDesc;
-  if(!hasP){ additStr='—'; additCol='var(--muted)'; additDesc='needs a prior period'; }
-  else if(lost===0){ if(c.newc>0){ additStr='∞'; additCol='var(--up)'; additDesc='no clinics dropped'; } else { additStr='—'; additCol='var(--muted)'; additDesc='no adds or drops'; } }
-  else { const _r=c.newc/lost; additStr=_r.toFixed(2); additCol=_r>=1?'var(--up)':'var(--down)'; additDesc=intf(c.newc)+' new / '+intf(lost)+' dropped'; }
+  // Net Added = new clinics added minus clinics dropped (current vs prior period).
+  let netStr, netCol, netDesc;
+  if(!hasP){ netStr='—'; netCol='var(--muted)'; netDesc='needs a prior period'; }
+  else { const _net=c.newc-lost; netStr=(_net>0?'+':'')+intf(_net); netCol=_net>0?'var(--up)':(_net<0?'var(--down)':'var(--muted)'); netDesc=intf(c.newc)+' added − '+intf(lost)+' dropped'; }
   // Active % Increase = (current active clinics / prior active clinics) - 1
   let retStr='—', retCol='var(--muted)';
   if(hasP && p.active>0){ const _r=Math.round((c.active/p.active-1)*100); retStr=(_r>=0?'+':'')+_r+'%'; retCol=_r>=0?'var(--up)':'var(--down)'; }
@@ -712,7 +711,7 @@ function periodCards(P){
     std("Avg Order Value",money(c.aov),c.aov,p&&p.aov,P.sub),
     std("New Clinics Added",intf(c.newc),c.newc,p&&p.newc,P.sub),
     {label:"Clinics Dropped",val:hasP?intf(lost):'—',foot:'<span>'+(hasP?"ordered prior period, not this one":"no prior period")+'</span>'},
-    {label:"Add/Drop Ratio",val:'<span style="color:'+additCol+'">'+additStr+'</span>',foot:'<span>'+additDesc+'</span>'},
+    {label:"Net Added",val:'<span style="color:'+netCol+'">'+netStr+'</span>',foot:'<span>'+netDesc+'</span>'},
   ];
 }
 function renderKpis(){
@@ -954,24 +953,30 @@ function groupedBar(id,labels,a,b,o){
   const n=labels.length; if(!n){ el.innerHTML=""; return; }
   const W=980,H=o.height||250,pl=54,pr=18,pt=34,pb=42,iw=W-pl-pr,ih=H-pt-pb;
   const dense=n>16;
+  const line=(o.line&&o.line.length===n)?o.line:null;
   const maxV=Math.max(1,Math.max.apply(null,a.concat(b)));
-  const max=maxV*(dense?1.32:1.18);
+  const hi=maxV*(dense?1.32:1.18);
+  let lo=0; if(line){ const mn=Math.min.apply(null,line); if(mn<0) lo=mn*1.18; }
   const slot=iw/n, pairW=Math.min(slot*0.72,46), bw=pairW/2;
-  const x=i=>pl+slot*(i+0.5), y=v=>pt+ih-(v/max)*ih;
-  const ca=o.colorA||["#2DD4BF","#16a394"], cb=o.colorB||["#FF6B6B","#c0392b"];
+  const x=i=>pl+slot*(i+0.5), y=v=>pt+ih-((v-lo)/(hi-lo))*ih;
+  const base=y(0);
+  const ca=o.colorA||["#2DD4BF","#16a394"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#F5C451";
   const fmt=o.fmt||(v=>String(v));
   let g=`<defs>
     <linearGradient id="${id}_ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca[0]}"/><stop offset="1" stop-color="${ca[1]}"/></linearGradient>
     <linearGradient id="${id}_gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cb[0]}"/><stop offset="1" stop-color="${cb[1]}"/></linearGradient></defs>`;
-  for(let k=0;k<=4;k++){ const gv=max/4*k, gy=y(gv);
+  for(let k=0;k<=4;k++){ const gv=lo+(hi-lo)/4*k, gy=y(gv);
     g+=`<line x1="${pl}" y1="${gy}" x2="${W-pr}" y2="${gy}" stroke="rgba(255,255,255,.07)"/>`;
     g+=`<text x="${pl-9}" y="${gy+4}" fill="#5d6f9c" font-size="10" text-anchor="end" font-family="IBM Plex Mono">${Math.round(gv)}</text>`; }
+  if(lo<0) g+=`<line x1="${pl}" y1="${base.toFixed(1)}" x2="${W-pr}" y2="${base.toFixed(1)}" stroke="rgba(255,255,255,.2)"/>`;
   g+=`<g font-family="IBM Plex Sans,sans-serif" font-size="12">
     <rect x="${pl}" y="9" width="12" height="12" rx="3" fill="url(#${id}_ga)"/><text x="${pl+18}" y="19" fill="#EAF0FF">${o.labelA||"Added"}</text>
-    <rect x="${pl+118}" y="9" width="12" height="12" rx="3" fill="url(#${id}_gb)"/><text x="${pl+136}" y="19" fill="#EAF0FF">${o.labelB||"Dropped"}</text></g>`;
+    <rect x="${pl+118}" y="9" width="12" height="12" rx="3" fill="url(#${id}_gb)"/><text x="${pl+136}" y="19" fill="#EAF0FF">${o.labelB||"Dropped"}</text>`;
+  if(line) g+=`<line x1="${pl+236}" y1="15" x2="${pl+262}" y2="15" stroke="${lc}" stroke-width="2.5"/><circle cx="${pl+249}" cy="15" r="2.6" fill="${lc}"/><text x="${pl+268}" y="19" fill="#EAF0FF">${o.labelL||"Net Added"}</text>`;
+  g+=`</g>`;
   const lblEvery=Math.max(1,Math.ceil(n/14));
   for(let i=0;i<n;i++){ const cx=x(i), last=i===n-1, av=a[i]||0, bv=b[i]||0;
-    const axx=cx-bw, ay=y(av), ah=Math.max(0,pt+ih-ay), by=y(bv), bh=Math.max(0,pt+ih-by);
+    const axx=cx-bw, ay=y(av), ah=Math.max(0,base-ay), by=y(bv), bh=Math.max(0,base-by);
     g+=`<rect x="${axx.toFixed(1)}" y="${ay.toFixed(1)}" width="${bw.toFixed(1)}" height="${ah.toFixed(1)}" rx="2" fill="url(#${id}_ga)"/>`;
     g+=`<rect x="${cx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="url(#${id}_gb)"/>`;
     if(!dense){
@@ -982,6 +987,14 @@ function groupedBar(id,labels,a,b,o){
       if(bv) g+=`<g transform="translate(${(cx+bw/2).toFixed(1)},${(by-4).toFixed(1)}) rotate(-90)"><text x="0" y="3" fill="#ffb3b3" font-size="8" text-anchor="start">${fmt(bv)}</text></g>`;
     }
     if(i%lblEvery===0||last) g+=`<text x="${cx.toFixed(1)}" y="${H-pb+18}" fill="#92A2C9" font-size="9.5" text-anchor="middle">${labels[i]}</text>`;
+  }
+  if(line){
+    let pts=""; for(let i=0;i<n;i++){ pts+=(i?" ":"")+x(i).toFixed(1)+","+y(line[i]).toFixed(1); }
+    g+=`<polyline points="${pts}" fill="none" stroke="${lc}" stroke-width="2"/>`;
+    for(let i=0;i<n;i++){ const px=x(i), py=y(line[i]), v=line[i]; const aboveY=(py>pt+16)?py-6:py+13;
+      g+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.8" fill="${lc}"/>`;
+      g+=`<text x="${px.toFixed(1)}" y="${aboveY.toFixed(1)}" fill="${lc}" font-size="8.5" font-weight="700" text-anchor="middle">${(v>0?'+':'')+v}</text>`;
+    }
   }
   el.innerHTML=g;
 }
@@ -996,7 +1009,7 @@ function renderHistory(){
   barChart("salesHist",h.labels,h.sales,{fmt:money,color:["#3D7BFF","#28509e"],height:300,pctChange:true});
   barChart("newHist",h.labels,h.newc,{fmt:v=>String(v),color:["#2DD4BF","#16a394"],height:230,pctChange:true});
   const hm=DATA.history&&DATA.history.month;
-  if(hm) groupedBar("addDropHist",hm.labels,hm.newc,hm.dropped||[],{fmt:v=>String(v),labelA:"Clinics Added",labelB:"Clinics Dropped",height:250});
+  if(hm) groupedBar("addDropHist",hm.labels,hm.newc,hm.dropped||[],{fmt:v=>String(v),labelA:"Clinics Added",labelB:"Clinics Dropped",height:250,labelL:"Net Added",line:hm.newc.map((v,i)=>(v||0)-((hm.dropped&&hm.dropped[i])||0))});
   barChart("activeHist",h.labels,h.active||[],{fmt:v=>String(v),color:["#7C8CF8","#4759c9"],height:230,pctChange:true});
 }
 
