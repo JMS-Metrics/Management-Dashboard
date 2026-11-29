@@ -75,7 +75,7 @@ section{margin-bottom:42px}
 
 /* ---- KPI grid ---- */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-#kpis{grid-template-columns:repeat(5,1fr);gap:11px}
+#kpis{grid-template-columns:repeat(6,1fr);gap:11px}
 #kpis .kpi{padding:14px 14px}
 #kpis .kpi .val{font-size:22px}
 #kpis .kpi .lab{font-size:10.5px}
@@ -178,6 +178,7 @@ footer{border-top:1px solid var(--line);margin-top:50px;padding-top:18px;color:v
 .defs b{color:var(--muted);font-weight:600}
 
 @keyframes rise{to{opacity:1;transform:none}}
+@media(max-width:1300px){#kpis{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:1100px){#kpis{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:900px){.kpis,#kpis{grid-template-columns:repeat(2,1fr)}.tiers{grid-template-columns:repeat(2,1fr)}
   .grid2,.conc{grid-template-columns:1fr}}
@@ -697,7 +698,7 @@ function periodCards(P){
   // Net Added = new clinics added minus clinics dropped (current vs prior period).
   let netStr, netCol, netDesc;
   if(!hasP){ netStr='—'; netCol='var(--muted)'; netDesc='needs a prior period'; }
-  else { const _net=c.newc-lost; netStr=(_net>0?'+':'')+intf(_net); netCol=_net>0?'var(--up)':(_net<0?'var(--down)':'var(--muted)'); netDesc=intf(c.newc)+' added − '+intf(lost)+' dropped'; }
+  else { const _net=c.newc+react-lost; netStr=(_net>0?'+':'')+intf(_net); netCol=_net>0?'var(--up)':(_net<0?'var(--down)':'var(--muted)'); netDesc=intf(c.newc)+' new + '+intf(react)+' react − '+intf(lost)+' dropped'; }
   // Active % Increase = (current active clinics / prior active clinics) - 1
   let retStr='—', retCol='var(--muted)';
   if(hasP && p.active>0){ const _r=Math.round((c.active/p.active-1)*100); retStr=(_r>=0?'+':'')+_r+'%'; retCol=_r>=0?'var(--up)':'var(--down)'; }
@@ -707,6 +708,7 @@ function periodCards(P){
     std("Gross Margin",money(c.marg),c.marg,p&&p.marg,mpct+"% of sales"),
     std("Active Clinics Current Period",intf(c.active),c.active,p&&p.active,P.sub),
     {label:"Active Clinics Prior Period",val:hasP?intf(p.active):'—',foot:'<span>'+(hasP?"ordered in the prior period":"no prior period")+'</span>'},
+    {label:"Active Clinics Change",val:hasP?('<span style="color:'+((c.active-p.active)>=0?'var(--up)':'var(--down)')+'">'+((c.active-p.active)>0?'+':'')+intf(c.active-p.active)+'</span>'):'—',foot:'<span>'+(hasP?"vs prior period":"no prior period")+'</span>'},
     {label:"Active % Increase/Decrease",val:'<span style="color:'+retCol+'">'+retStr+'</span>',foot:'<span>'+(hasP?"current ÷ prior active clinics":"needs a prior period")+'</span>'},
     std("Orders",intf(c.orders),c.orders,p&&p.orders,P.sub),
     std("Avg Order Value",money(c.aov),c.aov,p&&p.aov,P.sub),
