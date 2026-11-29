@@ -957,37 +957,44 @@ function groupedBar(id,labels,a,b,o){
   const n=labels.length; if(!n){ el.innerHTML=""; return; }
   const W=980,H=o.height||250,pl=54,pr=18,pt=34,pb=42,iw=W-pl-pr,ih=H-pt-pb;
   const dense=n>16;
+  const aStack=(o.aStack&&o.aStack.length===n)?o.aStack:null;
   const line=(o.line&&o.line.length===n)?o.line:null;
-  const maxV=Math.max(1,Math.max.apply(null,a.concat(b)));
+  const aTot=a.map((v,i)=>(v||0)+(aStack?(aStack[i]||0):0));
+  const maxV=Math.max(1,Math.max.apply(null,aTot.concat(b)));
   const hi=maxV*(dense?1.32:1.18);
   let lo=0; if(line){ const mn=Math.min.apply(null,line); if(mn<0) lo=mn*1.18; }
   const slot=iw/n, pairW=Math.min(slot*0.72,46), bw=pairW/2;
   const x=i=>pl+slot*(i+0.5), y=v=>pt+ih-((v-lo)/(hi-lo))*ih;
   const base=y(0);
-  const ca=o.colorA||["#2DD4BF","#16a394"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#FF2D2D";
+  const ca=o.colorA||["#2DD4BF","#16a394"], cc=o.colorC||["#60A5FA","#3B82F6"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#FF2D2D";
   const fmt=o.fmt||(v=>String(v));
   let g=`<defs>
     <linearGradient id="${id}_ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca[0]}"/><stop offset="1" stop-color="${ca[1]}"/></linearGradient>
+    <linearGradient id="${id}_gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cc[0]}"/><stop offset="1" stop-color="${cc[1]}"/></linearGradient>
     <linearGradient id="${id}_gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cb[0]}"/><stop offset="1" stop-color="${cb[1]}"/></linearGradient></defs>`;
   for(let k=0;k<=4;k++){ const gv=lo+(hi-lo)/4*k, gy=y(gv);
     g+=`<line x1="${pl}" y1="${gy}" x2="${W-pr}" y2="${gy}" stroke="rgba(255,255,255,.07)"/>`;
     g+=`<text x="${pl-9}" y="${gy+4}" fill="#5d6f9c" font-size="10" text-anchor="end" font-family="IBM Plex Mono">${Math.round(gv)}</text>`; }
   if(lo<0) g+=`<line x1="${pl}" y1="${base.toFixed(1)}" x2="${W-pr}" y2="${base.toFixed(1)}" stroke="rgba(255,255,255,.2)"/>`;
-  g+=`<g font-family="IBM Plex Sans,sans-serif" font-size="12">
-    <rect x="${pl}" y="9" width="12" height="12" rx="3" fill="url(#${id}_ga)"/><text x="${pl+18}" y="19" fill="#EAF0FF">${o.labelA||"Added"}</text>
-    <rect x="${pl+118}" y="9" width="12" height="12" rx="3" fill="url(#${id}_gb)"/><text x="${pl+136}" y="19" fill="#EAF0FF">${o.labelB||"Dropped"}</text>`;
-  if(line) g+=`<line x1="${pl+236}" y1="15" x2="${pl+262}" y2="15" stroke="${lc}" stroke-width="2.5"/><circle cx="${pl+249}" cy="15" r="2.6" fill="${lc}"/><text x="${pl+268}" y="19" fill="#EAF0FF">${o.labelL||"Net Added"}</text>`;
+  let lx=pl;
+  const _leg=(fillUrl,isLine,label)=>{ let s=""; if(isLine){ s+=`<line x1="${lx}" y1="15" x2="${lx+24}" y2="15" stroke="${lc}" stroke-width="2.5"/><circle cx="${lx+12}" cy="15" r="2.6" fill="${lc}"/><text x="${lx+30}" y="19" fill="#EAF0FF">${label}</text>`; lx+=30+label.length*7+18; } else { s+=`<rect x="${lx}" y="9" width="12" height="12" rx="3" fill="${fillUrl}"/><text x="${lx+18}" y="19" fill="#EAF0FF">${label}</text>`; lx+=18+label.length*7+18; } return s; };
+  g+=`<g font-family="IBM Plex Sans,sans-serif" font-size="12">`;
+  g+=_leg(`url(#${id}_ga)`,false,o.labelA||"Added");
+  if(aStack) g+=_leg(`url(#${id}_gc)`,false,o.labelC||"Reactivated");
+  g+=_leg(`url(#${id}_gb)`,false,o.labelB||"Dropped");
+  if(line) g+=_leg(null,true,o.labelL||"Net Added");
   g+=`</g>`;
   const lblEvery=Math.max(1,Math.ceil(n/14));
-  for(let i=0;i<n;i++){ const cx=x(i), last=i===n-1, av=a[i]||0, bv=b[i]||0;
-    const axx=cx-bw, ay=y(av), ah=Math.max(0,base-ay), by=y(bv), bh=Math.max(0,base-by);
-    g+=`<rect x="${axx.toFixed(1)}" y="${ay.toFixed(1)}" width="${bw.toFixed(1)}" height="${ah.toFixed(1)}" rx="2" fill="url(#${id}_ga)"/>`;
-    g+=`<rect x="${cx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="url(#${id}_gb)"/>`;
+  for(let i=0;i<n;i++){ const cx=x(i), last=i===n-1, av=a[i]||0, sv=aStack?(aStack[i]||0):0, tot=av+sv, bv=b[i]||0;
+    const axx=cx-bw, yTot=y(tot), yNew=y(av), by=y(bv);
+    g+=`<rect x="${axx.toFixed(1)}" y="${yNew.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,base-yNew).toFixed(1)}" rx="2" fill="url(#${id}_ga)"/>`;
+    if(sv) g+=`<rect x="${axx.toFixed(1)}" y="${yTot.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,yNew-yTot).toFixed(1)}" rx="2" fill="url(#${id}_gc)"/>`;
+    g+=`<rect x="${cx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,base-by).toFixed(1)}" rx="2" fill="url(#${id}_gb)"/>`;
     if(!dense){
-      if(av) g+=`<text x="${(axx+bw/2).toFixed(1)}" y="${(ay-4).toFixed(1)}" fill="#8fe6d6" font-size="8.5" text-anchor="middle">${fmt(av)}</text>`;
+      if(tot) g+=`<text x="${(axx+bw/2).toFixed(1)}" y="${(yTot-4).toFixed(1)}" fill="#cfeee8" font-size="8.5" text-anchor="middle">${fmt(tot)}</text>`;
       if(bv) g+=`<text x="${(cx+bw/2).toFixed(1)}" y="${(by-4).toFixed(1)}" fill="#ffb3b3" font-size="8.5" text-anchor="middle">${fmt(bv)}</text>`;
     } else {
-      if(av) g+=`<g transform="translate(${(axx+bw/2).toFixed(1)},${(ay-4).toFixed(1)}) rotate(-90)"><text x="0" y="3" fill="#8fe6d6" font-size="8" text-anchor="start">${fmt(av)}</text></g>`;
+      if(tot) g+=`<g transform="translate(${(axx+bw/2).toFixed(1)},${(yTot-4).toFixed(1)}) rotate(-90)"><text x="0" y="3" fill="#cfeee8" font-size="8" text-anchor="start">${fmt(tot)}</text></g>`;
       if(bv) g+=`<g transform="translate(${(cx+bw/2).toFixed(1)},${(by-4).toFixed(1)}) rotate(-90)"><text x="0" y="3" fill="#ffb3b3" font-size="8" text-anchor="start">${fmt(bv)}</text></g>`;
     }
     if(i%lblEvery===0||last) g+=`<text x="${cx.toFixed(1)}" y="${H-pb+18}" fill="#92A2C9" font-size="9.5" text-anchor="middle">${labels[i]}</text>`;
@@ -1013,7 +1020,7 @@ function renderHistory(){
   barChart("salesHist",h.labels,h.sales,{fmt:money,color:["#3D7BFF","#28509e"],height:300,pctChange:true});
   barChart("newHist",h.labels,h.newc,{fmt:v=>String(v),color:["#2DD4BF","#16a394"],height:230,pctChange:true});
   const hm=DATA.history&&DATA.history.month;
-  if(hm) groupedBar("addDropHist",hm.labels,hm.newc,hm.dropped||[],{fmt:v=>String(v),labelA:"Clinics Added",labelB:"Clinics Dropped",height:250,labelL:"Net Added",line:hm.newc.map((v,i)=>(v||0)-((hm.dropped&&hm.dropped[i])||0))});
+  if(hm) groupedBar("addDropHist",hm.labels,hm.newc,hm.dropped||[],{fmt:v=>String(v),labelA:"New Clinics",labelC:"Reactivated",labelB:"Clinics Dropped",labelL:"Net Added",height:250,aStack:hm.react||[],line:hm.newc.map((v,i)=>((v||0)+((hm.react&&hm.react[i])||0))-((hm.dropped&&hm.dropped[i])||0))});
   barChart("activeHist",h.labels,h.active||[],{fmt:v=>String(v),color:["#7C8CF8","#4759c9"],height:230,pctChange:true});
 }
 
@@ -1456,10 +1463,13 @@ function computeData(raw, sourceName){
   const _newByMo=new Map(); for(const fd of firstD.values()){ const ym=fd.getFullYear()+"-"+String(fd.getMonth()+1).padStart(2,"0"); _newByMo.set(ym,(_newByMo.get(ym)||0)+1); }
   const _moClin=new Map(); for(const r of rows){ if(r._sub>0){ let s=_moClin.get(r._ym); if(!s){s=new Set();_moClin.set(r._ym,s);} s.add(r._clinic); } }
   const _prevYm=ym=>{ const p=ym.split("-").map(Number); const d=new Date(p[0],p[1]-2,1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); };
+  const _firstYm=new Map(); for(const [c,d] of firstD){ _firstYm.set(c, d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")); }
+  const _reactMo=m=>{ const cur=_moClin.get(m)||_EMPTY, prev=_moClin.get(_prevYm(m))||_EMPTY; let n=0; for(const cl of cur){ if(prev.has(cl)||_firstYm.get(cl)===m) continue; n++; } return n; };
   const _monthlyHist=ytdOnly=>{ const ms=ytdOnly?months.filter(m=>+m.split("-")[0]===maxDate.getFullYear()):months;
     return {labels:ms.map(ymLabel),sales:ms.map(m=>Math.round(g(mrev,m))),newc:ms.map(m=>_newByMo.get(m)||0),
       active:ms.map(m=>(_moClin.get(m)||_EMPTY).size),
-      dropped:ms.map(m=>_diffCount(_moClin.get(_prevYm(m))||_EMPTY,_moClin.get(m)||_EMPTY))}; };
+      dropped:ms.map(m=>_diffCount(_moClin.get(_prevYm(m))||_EMPTY,_moClin.get(m)||_EMPTY)),
+      react:ms.map(_reactMo)}; };
   const history={ d1:_dailyHist(30), d90:_dailyHist(90), week:_weeklyHist(12), month:_monthlyHist(false), ytd:_monthlyHist(true) };
 
   // New ordering accounts by rep & calendar month (first month a clinic ordered under that rep)
