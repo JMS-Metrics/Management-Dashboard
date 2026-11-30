@@ -966,7 +966,7 @@ function groupedBar(id,labels,a,b,o){
   const slot=iw/n, pairW=Math.min(slot*0.72,46), bw=pairW/2;
   const x=i=>pl+slot*(i+0.5), y=v=>pt+ih-((v-lo)/(hi-lo))*ih;
   const base=y(0);
-  const ca=o.colorA||["#2DD4BF","#16a394"], cc=o.colorC||["#60A5FA","#3B82F6"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#FF2D2D";
+  const ca=o.colorA||["#2DD4BF","#16a394"], cc=o.colorC||["#60A5FA","#3B82F6"], cb=o.colorB||["#FF6B6B","#c0392b"], lc=o.colorL||"#FFFFFF";
   const fmt=o.fmt||(v=>String(v));
   let g=`<defs>
     <linearGradient id="${id}_ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca[0]}"/><stop offset="1" stop-color="${ca[1]}"/></linearGradient>
@@ -1001,7 +1001,7 @@ function groupedBar(id,labels,a,b,o){
   }
   if(line){
     let pts=""; for(let i=0;i<n;i++){ pts+=(i?" ":"")+x(i).toFixed(1)+","+y(line[i]).toFixed(1); }
-    g+=`<polyline points="${pts}" fill="none" stroke="${lc}" stroke-width="2"/>`;
+    g+=`<polyline points="${pts}" fill="none" stroke="${lc}" stroke-width="2.5"/>`;
     for(let i=0;i<n;i++){ const px=x(i), py=y(line[i]), v=line[i]; const aboveY=(py>pt+16)?py-6:py+13;
       g+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.8" fill="${lc}"/>`;
       g+=`<text x="${px.toFixed(1)}" y="${aboveY.toFixed(1)}" fill="${lc}" font-size="8.5" font-weight="700" text-anchor="middle">${(v>0?'+':'')+v}</text>`;
