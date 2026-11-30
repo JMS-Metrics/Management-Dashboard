@@ -992,6 +992,8 @@ function groupedBar(id,labels,a,b,o){
     g+=`<rect x="${cx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,base-by).toFixed(1)}" rx="2" fill="url(#${id}_gb)"/>`;
     if(!dense){
       if(tot) g+=`<text x="${(axx+bw/2).toFixed(1)}" y="${(yTot-4).toFixed(1)}" fill="#cfeee8" font-size="8.5" text-anchor="middle">${fmt(tot)}</text>`;
+      if(aStack && av && (base-yNew)>=11) g+=`<text x="${(axx+bw/2).toFixed(1)}" y="${((yNew+base)/2+3).toFixed(1)}" fill="#063b33" font-size="8" font-weight="700" text-anchor="middle">${fmt(av)}</text>`;
+      if(aStack && sv && (yNew-yTot)>=11) g+=`<text x="${(axx+bw/2).toFixed(1)}" y="${((yTot+yNew)/2+3).toFixed(1)}" fill="#ffffff" font-size="8" font-weight="700" text-anchor="middle">${fmt(sv)}</text>`;
       if(bv) g+=`<text x="${(cx+bw/2).toFixed(1)}" y="${(by-4).toFixed(1)}" fill="#ffb3b3" font-size="8.5" text-anchor="middle">${fmt(bv)}</text>`;
     } else {
       if(tot) g+=`<g transform="translate(${(axx+bw/2).toFixed(1)},${(yTot-4).toFixed(1)}) rotate(-90)"><text x="0" y="3" fill="#cfeee8" font-size="8" text-anchor="start">${fmt(tot)}</text></g>`;
