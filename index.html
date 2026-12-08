@@ -268,7 +268,7 @@ footer{border-top:1px solid var(--line);margin-top:50px;padding-top:18px;color:v
   </section>
 
   <section>
-    <div class="shead"><h2>Clinics Added vs Dropped (Monthly)</h2><span class="hint" id="adh-hint"></span></div>
+    <div class="shead"><h2>Clinics Added vs Dropped <span id="adh-gran">(Monthly)</span></h2><span class="hint" id="adh-hint"></span></div>
     <div class="card chart-wrap">
       <svg class="chart" id="addDropHist" viewBox="0 0 980 250" preserveAspectRatio="xMidYMid meet"></svg>
     </div>
@@ -743,7 +743,7 @@ function renderKpis(){
 function renderPeriodToggle(){
   const host=document.getElementById("period-toggle"); if(!host) return;
   if(!DATA.periods){ host.innerHTML=""; return; }
-  const order=[["d1","1 Day"],["week","Week"],["month","Month"],["d90","90-Day"],["ytd","YTD"]].filter(o=>DATA.periods[o[0]]);
+  const order=[["d1","1 Day"],["week","Week"],["month","Month"],["d90","90-Day"],["ytd","YTD"],["year","Year"]].filter(o=>DATA.periods[o[0]]);
   host.innerHTML=order.map(o=>`<button class="btn pbtn" data-p="${o[0]}"${o[0]===SELP?' style="background:var(--accent);color:#0A1430;border-color:var(--accent);font-weight:700"':''}>${o[1]}</button>`).join("");
   host.querySelectorAll(".pbtn").forEach(b=>b.addEventListener("click",()=>{ SELP=b.dataset.p; renderKpis(); renderPeriodToggle(); renderFulfillment(); renderRepStats(); renderRegions(); renderHistory(); }));
 }
@@ -921,7 +921,7 @@ function renderRegions(){
 }
 
 /* ===== Sales History + New Clinics history charts (react to period toggle) ===== */
-function _grain(p){ return (p==="d1"||p==="d90")?"day":(p==="week"?"week":"month"); }
+function _grain(p){ return (p==="d1"||p==="d90")?"day":(p==="week"?"week":(p==="year"?"year":"month")); }
 function barChart(id,labels,values,o){
   o=o||{}; const el=document.getElementById(id); if(!el) return;
   const n=values.length; if(!n){ el.innerHTML=""; return; }
@@ -1016,15 +1016,15 @@ function groupedBar(id,labels,a,b,o){
 }
 function renderHistory(){
   const h=DATA.history&&DATA.history[SELP], gr=_grain(SELP);
-  const span=SELP==="ytd"?" (this year)":SELP==="d90"?" (last 90 days)":SELP==="d1"?" (last 30 days)":SELP==="week"?" (last 12 weeks)":" (all history)";
+  const span=SELP==="year"?" (by calendar year)":SELP==="ytd"?" (this year)":SELP==="d90"?" (last 90 days)":SELP==="d1"?" (last 30 days)":SELP==="week"?" (last 12 weeks)":" (all history)";
   const sh=document.getElementById("sh-hint"); if(sh) sh.textContent=h?("Total Sales by "+gr+span):"";
   const nh=document.getElementById("nh-hint"); if(nh) nh.textContent=h?("First-ever orders, by "+gr+span):"";
-  const adh=document.getElementById("adh-hint"); if(adh) adh.textContent="New (first-ever) added vs month-over-month dropped, by month";
+  const _advYr=SELP==="year"; const adh=document.getElementById("adh-hint"); if(adh) adh.textContent="New + reactivated vs dropped, by "+(_advYr?"year":"month"); const adg=document.getElementById("adh-gran"); if(adg) adg.textContent=_advYr?"(Yearly)":"(Monthly)";
   const ah=document.getElementById("ah-hint"); if(ah) ah.textContent=h?("Active clinics, by "+gr+span):"";
   if(!h){ ["salesHist","newHist","addDropHist","activeHist"].forEach(id=>{const el=document.getElementById(id); if(el)el.innerHTML="";}); return; }
   barChart("salesHist",h.labels,h.sales,{fmt:money,color:["#3D7BFF","#28509e"],height:300,pctChange:true});
   barChart("newHist",h.labels,h.newc,{fmt:v=>String(v),color:["#2DD4BF","#16a394"],height:230,pctChange:true});
-  const hm=DATA.history&&DATA.history.month;
+  const hm=DATA.history&&(SELP==="year"?DATA.history.year:DATA.history.month);
   if(hm) groupedBar("addDropHist",hm.labels,hm.newc,hm.dropped||[],{fmt:v=>String(v),labelA:"New Clinics",labelC:"Reactivated",labelB:"Clinics Dropped",labelL:"Net Added",height:250,aStack:hm.react||[],line:hm.newc.map((v,i)=>((v||0)+((hm.react&&hm.react[i])||0))-((hm.dropped&&hm.dropped[i])||0))});
   barChart("activeHist",h.labels,h.active||[],{fmt:v=>String(v),color:["#7C8CF8","#4759c9"],height:230,pctChange:true});
 }
@@ -1368,6 +1368,7 @@ function computeData(raw, sourceName){
 
   // ---- period metric sets for the Headline toggle (current vs prior, equal spans) ----
   const _curY=maxDate.getFullYear(), _curMo=maxDate.getMonth(), _DAY=86400000;
+  const _doy=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,1))/86400000); const _doyMax=_doy(maxDate);
   const _ceT=_midnight(maxDate).getTime(), _midT=d=>_midnight(d).getTime();
   const _pmA=new Date(maxDate.getFullYear(),maxDate.getMonth()-1,1); // prior-month anchor
   const _agg=test=>{
@@ -1428,6 +1429,8 @@ function computeData(raw, sourceName){
       cur:d=>{const t=_midT(d);return t>=_ceT-89*_DAY&&t<=_ceT;}, prv:d=>{const t=_midT(d);return t>=_ceT-179*_DAY&&t<=_ceT-90*_DAY;}},
     ytd:{label:"YTD", sub:"Jan 1–"+sm(cur)+" "+mDay+" · no prior-year data",
       cur:d=>d.getFullYear()===_curY, prv:null},
+    year:{label:"Year", sub:(_doyMax>=364?("vs "+(_curY-1)):("year-to-date vs same period "+(_curY-1))),
+      cur:d=>d.getFullYear()===_curY, prv:d=>d.getFullYear()===(_curY-1)&&_doy(d)<=_doyMax},
   };
   // Clinics Lost = ordered in the prior period but NOT the current period.
   const _lostFor=(curT,prvT)=>{ if(!prvT) return 0; const cur=new Set(), prv=new Set();
@@ -1475,7 +1478,15 @@ function computeData(raw, sourceName){
       active:ms.map(m=>(_moClin.get(m)||_EMPTY).size),
       dropped:ms.map(m=>_diffCount(_moClin.get(_prevYm(m))||_EMPTY,_moClin.get(m)||_EMPTY)),
       react:ms.map(_reactMo)}; };
-  const history={ d1:_dailyHist(30), d90:_dailyHist(90), week:_weeklyHist(12), month:_monthlyHist(false), ytd:_monthlyHist(true) };
+  const _yrOf=ym=>ym.slice(0,4);
+  const years=[...new Set(months.map(_yrOf))].sort();
+  const _yrSales=new Map(); for(const m of months){ _yrSales.set(_yrOf(m),(_yrSales.get(_yrOf(m))||0)+g(mrev,m)); }
+  const _yrClin=new Map(); for(const r of rows){ if(r._sub>0){ const yk=String(r._d.getFullYear()); let s=_yrClin.get(yk); if(!s){s=new Set();_yrClin.set(yk,s);} s.add(r._clinic); } }
+  const _newByYr=new Map(); for(const d of firstD.values()){ const yk=String(d.getFullYear()); _newByYr.set(yk,(_newByYr.get(yk)||0)+1); }
+  const _firstYr=new Map(); for(const [cl,d] of firstD){ _firstYr.set(cl,String(d.getFullYear())); }
+  const _reactYr=yk=>{ const cur=_yrClin.get(yk)||_EMPTY, prev=_yrClin.get(String(+yk-1))||_EMPTY; let n=0; for(const cl of cur){ if(prev.has(cl)||_firstYr.get(cl)===yk) continue; n++; } return n; };
+  const _yearlyHist=()=>({ labels:years.slice(), sales:years.map(y=>Math.round(_yrSales.get(y)||0)), newc:years.map(y=>_newByYr.get(y)||0), active:years.map(y=>(_yrClin.get(y)||_EMPTY).size), dropped:years.map(y=>_diffCount(_yrClin.get(String(+y-1))||_EMPTY,_yrClin.get(y)||_EMPTY)), react:years.map(_reactYr) });
+  const history={ d1:_dailyHist(30), d90:_dailyHist(90), week:_weeklyHist(12), month:_monthlyHist(false), ytd:_monthlyHist(true), year:_yearlyHist() };
 
   // New ordering accounts by rep & calendar month (first month a clinic ordered under that rep)
   const _rmFirst=new Map(); // rep clinic -> earliest {rep,cl,ym,d}
