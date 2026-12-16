@@ -1,0 +1,45 @@
+-- ============================================================================
+-- JMS Dashboards — 60-DAY UPDATE  (run every time you have a new export)
+-- ============================================================================
+-- You only upload the LAST ~60 DAYS of orders. This merges them into the full
+-- history: recent rows are refreshed and everything older is left untouched.
+--
+-- De-dupe keys:
+--   * Regular orders  -> prescription_item_id (unique per line)
+--   * ProRx orders    -> pharmacy_order_id (ProRx rows have no prescription_item_id)
+--
+-- STEPS
+--   1. Export the last ~60 days from Metabase (overlap is fine — this de-dupes).
+--   2. Supabase → Table Editor → orders_stage → Import data from CSV → that file.
+--   3. Supabase → SQL Editor → paste this whole file → Run.
+-- ============================================================================
+
+begin;
+
+-- Regular orders: replace existing rows that came back, matched on the line id.
+delete from public.orders o
+using public.orders_stage s
+where o.prescription_item_id = s.prescription_item_id
+  and coalesce(btrim(s.prescription_item_id), '') <> '';
+
+-- ProRx orders (no prescription_item_id): replace existing rows for any pharmacy
+-- order that came back, matched on pharmacy_order_id. This clears an order's old
+-- lines so the staged lines don't stack on top of them.
+delete from public.orders o
+using public.orders_stage s
+where coalesce(btrim(o.prescription_item_id), '') = ''
+  and coalesce(btrim(s.prescription_item_id), '') = ''
+  and o.pharmacy_order_id = s.pharmacy_order_id
+  and coalesce(btrim(s.pharmacy_order_id), '') <> '';
+
+-- Add the fresh rows.
+insert into public.orders
+select * from public.orders_stage;
+
+-- Clear staging for next time.
+truncate public.orders_stage;
+
+commit;
+
+-- Sanity checks:
+select count(*) as total_rows from public.orders;

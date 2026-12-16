@@ -1382,14 +1382,14 @@ function computeData(raw, sourceName){
   const repClinAll=new Map();
   for(const r of rows){ if(r._sub>0){ if(!repClinAll.has(r._rep))repClinAll.set(r._rep,new Set()); repClinAll.get(r._rep).add(r._clinic); } }
   const _repsFor=(curT,prvT)=>{
-    const cs=new Map(),ps=new Map(),act=new Map(),actp=new Map(),mg=new Map(),ordc=new Map(),ordp=new Map(); let tot=0;
+    const cs=new Map(),ps=new Map(),act=new Map(),actp=new Map(),mg=new Map(),ordc=new Map(),ordp=new Map(),prvAll=new Set(); let tot=0;
     for(const r of rows){
       if(curT(r._d)){ cs.set(r._rep,(cs.get(r._rep)||0)+r._sub); tot+=r._sub; mg.set(r._rep,(mg.get(r._rep)||0)+r._marg);
         if(!ordc.has(r._rep))ordc.set(r._rep,new Set()); ordc.get(r._rep).add(r._oid);
         if(r._sub>0){ if(!act.has(r._rep))act.set(r._rep,new Set()); act.get(r._rep).add(r._clinic);} }
       if(prvT&&prvT(r._d)){ ps.set(r._rep,(ps.get(r._rep)||0)+r._sub);
         if(!ordp.has(r._rep))ordp.set(r._rep,new Set()); ordp.get(r._rep).add(r._oid);
-        if(r._sub>0){ if(!actp.has(r._rep))actp.set(r._rep,new Set()); actp.get(r._rep).add(r._clinic);} }
+        if(r._sub>0){ if(!actp.has(r._rep))actp.set(r._rep,new Set()); actp.get(r._rep).add(r._clinic); prvAll.add(r._clinic);} }
     }
     const nc=new Map(),ncp=new Map(),nlist=new Map();
     for(const [cl,fd] of firstD){ const rp=firstDRep.get(cl)||"(unknown)";
@@ -1399,7 +1399,7 @@ function computeData(raw, sourceName){
       const s=Math.round(cs.get(rp)||0), p=Math.round(ps.get(rp)||0);
       const newc=nc.get(rp)||0, newcPrev=ncp.get(rp)||0;
       const _ords=ordc.get(rp)?ordc.get(rp).size:0, _ordsP=ordp.get(rp)?ordp.get(rp).size:0;
-      return {rep:rp,sales:s,prev:p,pct:p?Math.round((s/p-1)*1000)/10:null,active:act.get(rp)?act.get(rp).size:0,activePrev:actp.get(rp)?actp.get(rp).size:0,orders:_ords,ordersPrev:_ordsP,ordersPct:_ordsP?Math.round((_ords/_ordsP-1)*1000)/10:null,marg:Math.round(mg.get(rp)||0),nclin:repClinAll.get(rp)?repClinAll.get(rp).size:0,react:(act.get(rp)?[...act.get(rp)].filter(cl=>!(actp.get(rp)&&actp.get(rp).has(cl))&&!(firstD.get(cl)&&curT(firstD.get(cl)))).length:0),share:tot?Math.round(s/tot*1000)/10:0,newc,newcPrev,newcDelta:newc-newcPrev,newList:(nlist.get(rp)||[]).slice().sort()};
+      return {rep:rp,sales:s,prev:p,pct:p?Math.round((s/p-1)*1000)/10:null,active:act.get(rp)?act.get(rp).size:0,activePrev:actp.get(rp)?actp.get(rp).size:0,orders:_ords,ordersPrev:_ordsP,ordersPct:_ordsP?Math.round((_ords/_ordsP-1)*1000)/10:null,marg:Math.round(mg.get(rp)||0),nclin:repClinAll.get(rp)?repClinAll.get(rp).size:0,react:(act.get(rp)?[...act.get(rp)].filter(cl=>!prvAll.has(cl)&&!(firstD.get(cl)&&curT(firstD.get(cl)))).length:0),share:tot?Math.round(s/tot*1000)/10:0,newc,newcPrev,newcDelta:newc-newcPrev,newList:(nlist.get(rp)||[]).slice().sort()};
     }).sort((a,b)=>b.sales-a.sales);
   };
   const _regionsFor=(curT,prvT)=>{
